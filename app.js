@@ -9,6 +9,22 @@
   // Wrap English phrases so they display correctly inside Arabic text
   const bidi = (s) => esc(s).replace(/[A-Za-z][A-Za-z0-9 ,.'?!&;-]*[A-Za-z0-9?!.]|[A-Za-z]/g,
     (m) => `<bdi dir="ltr">${m}</bdi>`);
+  // ---------- GoatCounter analytics ----------
+  if (S.goatcounter) {
+    const gc = document.createElement("script");
+    gc.async = true;
+    gc.src = "https://gc.zgo.at/count.js";
+    gc.dataset.goatcounter = "https://" + S.goatcounter + ".goatcounter.com/count";
+    document.head.appendChild(gc);
+  }
+  // Count an event (lecture opened, video played) if GoatCounter is loaded
+  const track = (path, title) => {
+    try {
+      if (window.goatcounter && window.goatcounter.count)
+        window.goatcounter.count({ path: path, title: title, event: true });
+    } catch (e) {}
+  };
+
   let activeCourse = "all";
   let query = "";
 
@@ -95,7 +111,7 @@
                 <h4>${bidi(l.title)}</h4>
                 <div class="meta">${[l.date, l.note].filter(Boolean).map(bidi).join(" · ")}</div>
               </div>
-              <a class="btn" href="${esc(l.file)}" target="_blank" rel="noopener">📄 فتح المحاضرة</a>
+              <a class="btn" href="${esc(l.file)}" target="_blank" rel="noopener" data-track="lecture: ${esc(l.file.split("/").pop())}" data-title="${esc(l.title)}">📄 فتح المحاضرة</a>
             </div>`).join("")}
         </div>`;
       }).join("");
@@ -126,11 +142,20 @@
     }).join("") : `<p class="empty">لا توجد فيديوهات مطابقة.</p>`;
   }
 
+  // Count lecture opens
+  $("lectureList").addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-track]");
+    if (a) track(a.dataset.track, a.dataset.title);
+  });
+
   // Click thumbnail -> play video inside the page
   $("videoGrid").addEventListener("click", (e) => {
     const t = e.target.closest(".thumb");
     if (!t || t.classList.contains("playing")) return;
     t.classList.add("playing");
+    const card = t.closest(".video");
+    const vt = card ? card.querySelector("h4").textContent : "";
+    track("video: " + vt, vt);
     const src = t.dataset.embed;
     const sep = src.includes("?") ? "&" : "?";
     t.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${src}${sep}autoplay=1&rel=0"
